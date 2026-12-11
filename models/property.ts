@@ -1,5 +1,1 @@
-export interface Property {
-    identifier: string;
-    area: number;
-    ownerId: number;
-}
+export { Property } from './property.schema';

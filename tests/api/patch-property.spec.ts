@@ -1,106 +1,170 @@
-import { test, expect } from '../../fixtures/api.fixtures';
+import { test } from '../../fixtures/api.fixtures';
 import { generateProperty } from '../../test-data/propertyData';
-import { expectStatus } from '../../helpers/apiAssertions';
-
+import {
+    expectStatus,
+    expectProperty,
+    expectValidPropertySchema
+} from '../../helpers/apiAssertions';
 
 test('PATCH property by identifier', async ({ propertyApi }) => {
     const property = generateProperty();
-    // 1. Създаваме имот
-    const createResponse = await propertyApi.createProperty(property);
-    expectStatus(createResponse, 201);
 
-    // 2. Променяме само площта
-    const updateResponse = await propertyApi.patchProperty(
-        property.identifier,
-        { area: 500 }
-    );
+    const createResponse = await test.step('Create property - POST /properties', async () => {
+        return await propertyApi.createProperty(property);
+    });
 
-    expectStatus(updateResponse, 200);
+    await test.step('Verify property was created', async () => {
+        expectStatus(createResponse, 201);
+    });
 
-    // 3. Проверяваме резултата
-    const body = await updateResponse.json();
+    const updateResponse = await test.step('Update property area - PATCH /properties/:identifier', async () => {
+        return await propertyApi.patchProperty(
+            property.identifier,
+            { area: 500 }
+        );
+    });
 
-    expect(body.identifier).toBe(property.identifier);
-    expect(body.area).toBe(500);
-    expect(body.ownerId).toBe(property.ownerId);
+    await test.step('Verify updated property data', async () => {
+        expectStatus(updateResponse, 200);
+
+        const body = await updateResponse.json();
+
+        expectValidPropertySchema(body);
+
+        expectProperty(body, {
+            ...property,
+            area: 500,
+        });
+    });
 });
+
 test('PATCH property with non-existing identifier returns 404', async ({ propertyApi }) => {
+    const updateResponse = await test.step('Update non-existing property', async () => {
+        return await propertyApi.patchProperty(
+            'non-existing-id',
+            { area: 500 }
+        );
+    });
 
-    const updateResponse = await propertyApi.patchProperty(
-        'non-existing-id',
-        { area: 500 }
-    );
-
-    expectStatus(updateResponse, 404);
+    await test.step('Verify response status is 404', async () => {
+        expectStatus(updateResponse, 404);
+    });
 });
+
 test('PATCH property with invalid area returns 400', async ({ propertyApi }) => {
     const property = generateProperty();
-    // Създаваме имот
-    const createResponse = await propertyApi.createProperty(property);
-    expectStatus(createResponse, 201);
 
-    // Опитваме да променим имота с невалидна площ
-    const updateResponse = await propertyApi.patchProperty(
-        property.identifier,
-        { area: -100 }
-    );
+    const createResponse = await test.step('Create property - POST /properties', async () => {
+        return await propertyApi.createProperty(property);
+    });
 
-    // Проверяваме статус 400
-    expectStatus(updateResponse, 400);
+    await test.step('Verify property was created', async () => {
+        expectStatus(createResponse, 201);
+    });
+
+    const updateResponse = await test.step('Update property with invalid area', async () => {
+        return await propertyApi.patchProperty(
+            property.identifier,
+            { area: -100 }
+        );
+    });
+
+    await test.step('Verify response status is 400', async () => {
+        expectStatus(updateResponse, 400);
+    });
 });
+
 test('PATCH property with invalid ownerId returns 400', async ({ propertyApi }) => {
     const property = generateProperty();
-    // Създаваме имот
-    const createResponse = await propertyApi.createProperty(property);
-    expectStatus(createResponse, 201);
 
-    // Опитваме да променим имота с невалиден ownerId
-    const updateResponse = await propertyApi.patchProperty(
-        property.identifier,
-        { ownerId: 0 }
-    );
+    const createResponse = await test.step('Create property - POST /properties', async () => {
+        return await propertyApi.createProperty(property);
+    });
 
-    // Проверяваме, че сървърът връща 400
-    expectStatus(updateResponse, 400);
+    await test.step('Verify property was created', async () => {
+        expectStatus(createResponse, 201);
+    });
+
+    const updateResponse = await test.step('Update property with invalid ownerId', async () => {
+        return await propertyApi.patchProperty(
+            property.identifier,
+            { ownerId: 0 }
+        );
+    });
+
+    await test.step('Verify response status is 400', async () => {
+        expectStatus(updateResponse, 400);
+    });
 });
+
 test('PATCH property with invalid area does not modify existing data', async ({ propertyApi }) => {
     const property = generateProperty();
 
-    const createResponse = await propertyApi.createProperty(property);
-    expectStatus(createResponse, 201);
+    const createResponse = await test.step('Create property - POST /properties', async () => {
+        return await propertyApi.createProperty(property);
+    });
 
-    const updateResponse = await propertyApi.patchProperty(
-        property.identifier,
-        { area: -100 }
-    );
+    await test.step('Verify property was created', async () => {
+        expectStatus(createResponse, 201);
+    });
 
-    expectStatus(updateResponse, 400);
+    const updateResponse = await test.step('Attempt PATCH with invalid area', async () => {
+        return await propertyApi.patchProperty(
+            property.identifier,
+            { area: -100 }
+        );
+    });
 
-    const getResponse = await propertyApi.getProperty(property.identifier);
-    expectStatus(getResponse, 200);
+    await test.step('Verify PATCH response status is 400', async () => {
+        expectStatus(updateResponse, 400);
+    });
 
-    const body = await getResponse.json();
-    expect(body.area).toBe(350);
+    const getResponse = await test.step('Get property after failed PATCH', async () => {
+        return await propertyApi.getProperty(property.identifier);
+    });
+
+    await test.step('Verify original property data was not modified', async () => {
+        expectStatus(getResponse, 200);
+
+        const body = await getResponse.json();
+
+        expectValidPropertySchema(body);
+        expectProperty(body, property);
+    });
 });
+
 test('PATCH property with invalid ownerId does not modify existing data', async ({ propertyApi }) => {
     const property = generateProperty();
 
-    // 1. Създаваме имот
-    const createResponse = await propertyApi.createProperty(property);
-    expectStatus(createResponse, 201);
+    const createResponse = await test.step('Create property - POST /properties', async () => {
+        return await propertyApi.createProperty(property);
+    });
 
-    // 2. Изпращаме PATCH с невалиден ownerId
-    const updateResponse = await propertyApi.patchProperty(
-        property.identifier,
-        { ownerId: 0 }
-    );
+    await test.step('Verify property was created', async () => {
+        expectStatus(createResponse, 201);
+    });
 
-    expectStatus(updateResponse, 400);
+    const updateResponse = await test.step('Attempt PATCH with invalid ownerId', async () => {
+        return await propertyApi.patchProperty(
+            property.identifier,
+            { ownerId: 0 }
+        );
+    });
 
-    // 3. Проверяваме дали данните са останали непроменени
-    const getResponse = await propertyApi.getProperty(property.identifier);
-    expectStatus(getResponse, 200);
+    await test.step('Verify PATCH response status is 400', async () => {
+        expectStatus(updateResponse, 400);
+    });
 
-    const body = await getResponse.json();
-    expect(body.ownerId).toBe(2);
+    const getResponse = await test.step('Get property after failed PATCH', async () => {
+        return await propertyApi.getProperty(property.identifier);
+    });
+
+    await test.step('Verify original property data was not modified', async () => {
+        expectStatus(getResponse, 200);
+
+        const body = await getResponse.json();
+
+        expectValidPropertySchema(body);
+        expectProperty(body, property);
+    });
 });

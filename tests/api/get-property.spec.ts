@@ -1,25 +1,36 @@
-import { test, expect } from '../../fixtures/api.fixtures';
+
+import { test } from '../../fixtures/api.fixtures';
 import { generateProperty } from '../../test-data/propertyData';
-import { expectStatus } from '../../helpers/apiAssertions';
+import {
+    expectStatus,
+    expectProperty,
+    expectValidPropertySchema
+} from '../../helpers/apiAssertions';
 
 test('should create and get a property', async ({ propertyApi }) => {
     const property = generateProperty();
 
-    const response = await propertyApi.createProperty(property);
-    expectStatus(response, 201);
+    const response = await test.step('Create property - POST /properties', async () => {
+        return await propertyApi.createProperty(property);
+    });
 
-    const body = await response.json();
+    await test.step('Verify POST response', async () => {
+        expectStatus(response, 201);
 
-    expect(body.identifier).toBe(property.identifier);
-    expect(body.area).toBe(property.area);
-    expect(body.ownerId).toBe(property.ownerId);
+        const body = await response.json();
+        expectProperty(body, property);
+    });
 
-    const getResponse = await propertyApi.getProperty(property.identifier);
-    expectStatus(getResponse, 200);
+    const getResponse = await test.step('Get property - GET /properties/:identifier', async () => {
+        return await propertyApi.getProperty(property.identifier);
+    });
 
-    const getBody = await getResponse.json();
+    await test.step('Verify GET response', async () => {
+        expectStatus(getResponse, 200);
 
-    expect(getBody.identifier).toBe(property.identifier);
-    expect(getBody.area).toBe(property.area);
-    expect(getBody.ownerId).toBe(property.ownerId);
+        const getBody = await getResponse.json();
+
+        expectValidPropertySchema(getBody);
+        expectProperty(getBody, property);
+    });
 });
