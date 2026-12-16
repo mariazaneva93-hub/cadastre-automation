@@ -20,12 +20,14 @@ export default defineConfig({
   reporter: 'html',
 
   // Automatically start Mock API before running tests
-  webServer: {
-    command: 'npm run start:mock-api',
-    url: 'http://127.0.0.1:3000/health',
-    reuseExistingServer: !process.env.CI,
-    timeout: 30 * 1000,
-  },
+  webServer: environment === 'local'
+    ? {
+        command: 'npm run start:mock-api',
+        url: 'http://127.0.0.1:3000/health',
+        reuseExistingServer: !process.env.CI,
+        timeout: 30 * 1000,
+      }
+    : undefined,
 
   use: {
     baseURL: process.env.BASE_URL || 'http://127.0.0.1:3000',
